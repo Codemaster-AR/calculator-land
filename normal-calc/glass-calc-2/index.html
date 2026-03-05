@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Glassmorphism Calculator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            overflow: hidden;
+            background: #0f172a;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Interactive Background */
+        #bg-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: -1;
+            filter: blur(80px);
+        }
+
+        /* Glassmorphism Core */
+        .glass {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(16px) saturate(180%);
+            -webkit-backdrop-filter: blur(16px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        .glass-inner {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        /* Button Styling */
+        .calc-btn {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            user-select: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 500;
+        }
+
+        .calc-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateY(-2px);
+        }
+
+        .calc-btn:active {
+            transform: scale(0.95);
+        }
+
+        .btn-op {
+            color: #fbbf24;
+            background: rgba(251, 191, 36, 0.1);
+        }
+
+        .btn-eq {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            color: white;
+        }
+
+        .btn-eq:hover {
+            background: linear-gradient(135deg, #60a5fa, #3b82f6);
+        }
+
+        /* Scrollbar for History */
+        .custom-scroll::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+
+        /* Display Animations */
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .history-item {
+            animation: slideIn 0.3s ease-out forwards;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="bg-canvas"></canvas>
+
+    <div class="glass w-full max-w-4xl flex flex-col md:flex-row overflow-hidden m-4 max-h-[90vh]">
+        <!-- Main Calculator Section -->
+        <div class="flex-1 p-6 flex flex-col">
+            <div class="mb-6">
+                <div class="text-xs uppercase tracking-widest text-blue-400 font-bold mb-1">Advanced Processor</div>
+                <div id="prev-op" class="text-right text-gray-400 text-sm h-6 overflow-hidden"></div>
+                <div id="display" class="text-right text-white text-5xl font-light tracking-tighter truncate py-2">0</div>
+            </div>
+
+            <!-- Grid -->
+            <div class="grid grid-cols-4 gap-3 flex-1">
+                <!-- Row 1 -->
+                <button onclick="clearDisplay()" class="glass-inner calc-btn h-14 rounded-xl text-red-400">AC</button>
+                <button onclick="deleteLast()" class="glass-inner calc-btn h-14 rounded-xl text-gray-300">DEL</button>
+                <button onclick="appendOperator('%')" class="glass-inner calc-btn h-14 rounded-xl btn-op">%</button>
+                <button onclick="appendOperator('/')" class="glass-inner calc-btn h-14 rounded-xl btn-op">÷</button>
+
+                <!-- Row 2 (Scientific Start) -->
+                <button onclick="mathFn('sin')" class="glass-inner calc-btn h-14 rounded-xl text-xs text-blue-300">SIN</button>
+                <button onclick="mathFn('cos')" class="glass-inner calc-btn h-14 rounded-xl text-xs text-blue-300">COS</button>
+                <button onclick="mathFn('tan')" class="glass-inner calc-btn h-14 rounded-xl text-xs text-blue-300">TAN</button>
+                <button onclick="appendOperator('*')" class="glass-inner calc-btn h-14 rounded-xl btn-op">×</button>
+
+                <!-- Row 3 -->
+                <button onclick="appendNumber('7')" class="glass-inner calc-btn h-14 rounded-xl text-white text-xl">7</button>
+                <button onclick="appendNumber('8')" class="glass-inner calc-btn h-14 rounded-xl text-white text-xl">8</button>
+                <button onclick="appendNumber('9')" class="glass-inner calc-btn h-14 rounded-xl text-white text-xl">9</button>
+                <button onclick="appendOperator('-')" class="glass-inner calc-btn h-14 rounded-xl btn-op">−</button>
+
+                <!-- Row 4 -->
+                <button onclick="appendNumber('4')" class="glass-inner calc-btn h-14 rounded-xl text-white text-xl">4</button>
+                <button onclick="appendNumber('5')" class="glass-inner calc-btn h-14 rounded-xl text-white text-xl">5</button>
+                <button onclick="appendNumber('6')" class="glass-inner calc-btn h-14 rounded-xl text-white text-xl">6</button>
+                <button onclick="appendOperator('+')" class="glass-inner calc-btn h-14 rounded-xl btn-op">+</button>
+
+                <!-- Row 5 -->
+                <button onclick="appendNumber('1')" class="glass-inner calc-btn h-14 rounded-xl text-white text-xl">1</button>
+                <button onclick="appendNumber('2')" class="glass-inner calc-btn h-14 rounded-xl text-white text-xl">2</button>
+                <button onclick="appendNumber('3')" class="glass-inner calc-btn h-14 rounded-xl text-white text-xl">3</button>
+                <button onclick="mathFn('sqrt')" class="glass-inner calc-btn h-14 rounded-xl text-blue-300">√</button>
+
+                <!-- Row 6 -->
+                <button onclick="appendNumber('0')" class="glass-inner calc-btn h-14 rounded-xl text-white text-xl col-span-2">0</button>
+                <button onclick="appendNumber('.')" class="glass-inner calc-btn h-14 rounded-xl text-white text-xl">.</button>
+                <button onclick="calculate()" class="calc-btn h-14 rounded-xl btn-eq text-2xl">=</button>
+            </div>
+        </div>
+
+        <!-- History Panel -->
+        <div class="w-full md:w-64 glass-inner border-l border-white/5 p-6 flex flex-col">
+            <h3 class="text-white font-semibold text-sm mb-4 flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-blue-400"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                History
+            </h3>
+            <div id="history-list" class="flex-1 overflow-y-auto custom-scroll space-y-3 pr-2">
+                <div class="text-gray-500 text-xs italic text-center mt-10">No calculations yet</div>
+            </div>
+            <button onclick="clearHistory()" class="mt-4 text-xs text-gray-500 hover:text-red-400 transition-colors">Clear History</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Canvas Background Animation ---
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let mouse = { x: null, y: null };
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+
+        class Particle {
+            constructor() {
+                this.reset();
+            }
+            reset() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 150 + 50;
+                this.color = ['#3b82f6', '#8b5cf6', '#ec4899', '#06b6d4'][Math.floor(Math.random() * 4)];
+                this.velocity = { x: (Math.random() - 0.5) * 1, y: (Math.random() - 0.5) * 1 };
+                this.alpha = Math.random() * 0.5 + 0.1;
+            }
+            update() {
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+
+                if (mouse.x) {
+                    let dx = mouse.x - this.x;
+                    let dy = mouse.y - this.y;
+                    let dist = Math.sqrt(dx*dx + dy*dy);
+                    if (dist < 300) {
+                        this.x -= dx * 0.01;
+                        this.y -= dy * 0.01;
+                    }
+                }
+
+                if (this.x < -this.size || this.x > canvas.width + this.size || 
+                    this.y < -this.size || this.y > canvas.height + this.size) {
+                    this.reset();
+                }
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.globalAlpha = this.alpha;
+                ctx.fill();
+            }
+        }
+
+        function initBg() {
+            resize();
+            particles = [];
+            for (let i = 0; i < 15; i++) particles.push(new Particle());
+            animate();
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+            requestAnimationFrame(animate);
+        }
+
+        window.addEventListener('resize', resize);
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+        });
+
+        initBg();
+
+        // --- Calculator Logic ---
+        const display = document.getElementById('display');
+        const prevOpDisplay = document.getElementById('prev-op');
+        const historyList = document.getElementById('history-list');
+        
+        let currentInput = '0';
+        let previousInput = '';
+        let operator = null;
+        let shouldResetScreen = false;
+
+        function updateDisplay() {
+            display.innerText = currentInput;
+            if (operator) {
+                prevOpDisplay.innerText = `${previousInput} ${operator}`;
+            } else {
+                prevOpDisplay.innerText = '';
+            }
+        }
+
+        function appendNumber(number) {
+            if (currentInput === '0' || shouldResetScreen) {
+                currentInput = number;
+                shouldResetScreen = false;
+            } else {
+                if (number === '.' && currentInput.includes('.')) return;
+                currentInput += number;
+            }
+            updateDisplay();
+        }
+
+        function appendOperator(op) {
+            if (operator !== null) calculate();
+            previousInput = currentInput;
+            operator = op;
+            shouldResetScreen = true;
+            updateDisplay();
+        }
+
+        function clearDisplay() {
+            currentInput = '0';
+            previousInput = '';
+            operator = null;
+            updateDisplay();
+        }
+
+        function deleteLast() {
+            if (currentInput.length === 1) {
+                currentInput = '0';
+            } else {
+                currentInput = currentInput.slice(0, -1);
+            }
+            updateDisplay();
+        }
+
+        function mathFn(fn) {
+            let val = parseFloat(currentInput);
+            let result;
+            let label = '';
+
+            switch(fn) {
+                case 'sin': result = Math.sin(val * Math.PI / 180); label = `sin(${val})`; break;
+                case 'cos': result = Math.cos(val * Math.PI / 180); label = `cos(${val})`; break;
+                case 'tan': result = Math.tan(val * Math.PI / 180); label = `tan(${val})`; break;
+                case 'sqrt': result = Math.sqrt(val); label = `√(${val})`; break;
+            }
+
+            const formattedResult = parseFloat(result.toFixed(8)).toString();
+            addToHistory(`${label} = ${formattedResult}`);
+            currentInput = formattedResult;
+            shouldResetScreen = true;
+            updateDisplay();
+        }
+
+        function calculate() {
+            if (operator === null || shouldResetScreen) return;
+            
+            let result;
+            const prev = parseFloat(previousInput);
+            const current = parseFloat(currentInput);
+            
+            switch(operator) {
+                case '+': result = prev + current; break;
+                case '-': result = prev - current; break;
+                case '*': result = prev * current; break;
+                case '/': 
+                    if (current === 0) {
+                        alert("Cannot divide by zero");
+                        clearDisplay();
+                        return;
+                    }
+                    result = prev / current; 
+                    break;
+                case '%': result = prev % current; break;
+                default: return;
+            }
+
+            const fullOp = `${previousInput} ${operator} ${currentInput}`;
+            currentInput = parseFloat(result.toFixed(8)).toString();
+            addToHistory(`${fullOp} = ${currentInput}`);
+            operator = null;
+            shouldResetScreen = true;
+            updateDisplay();
+        }
+
+        function addToHistory(entry) {
+            if (historyList.innerText.includes('No calculations')) {
+                historyList.innerHTML = '';
+            }
+            
+            const div = document.createElement('div');
+            div.className = 'history-item bg-white/5 p-2 rounded-lg border border-white/5';
+            div.innerHTML = `
+                <div class="text-[10px] text-gray-500">${new Date().toLocaleTimeString()}</div>
+                <div class="text-white text-sm font-medium">${entry}</div>
+            `;
+            historyList.prepend(div);
+        }
+
+        function clearHistory() {
+            historyList.innerHTML = '<div class="text-gray-500 text-xs italic text-center mt-10">No calculations yet</div>';
+        }
+
+        // Keyboard Support
+        window.addEventListener('keydown', (e) => {
+            if (e.key >= 0 && e.key <= 9) appendNumber(e.key);
+            if (e.key === '.') appendNumber('.');
+            if (e.key === '=' || e.key === 'Enter') calculate();
+            if (e.key === 'Backspace') deleteLast();
+            if (e.key === 'Escape') clearDisplay();
+            if (['+', '-', '*', '/', '%'].includes(e.key)) appendOperator(e.key);
+        });
+
+    </script>
+</body>
+</html>
